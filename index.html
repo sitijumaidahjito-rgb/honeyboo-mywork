@@ -5244,15 +5244,18 @@ function cloudRefresh(){
 function cloudShow(state,text){var el=document.getElementById('cloud-status');if(!el)return;el.hidden=!cloud.user;el.dataset.state=state;el.textContent=text;}
 
 // ── Login ──
+// Supabase butuh format email, jadi username "aida" dikirim sebagai aida@mywork.local
+var CLOUD_USER_DOMAIN='@mywork.local';
+function cloudLoginName(value){var v=value.trim().toLowerCase();return v.indexOf('@')<0?v+CLOUD_USER_DOMAIN:v;}
 function cloudGate(message,form){
   var gate=document.getElementById('cloud-gate');gate.hidden=message===null;if(message===null)return;
-  gate.innerHTML='<form><h1>MyWork</h1><p>'+(form?'Masuk untuk membuka workspace kamu.':escHtml(message))+'</p>'+(form==='login'?'<label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button>Masuk</button>':form==='retry'?'<button>Coba lagi</button>':'')+'<output role="alert">'+(form?escHtml(message):'')+'</output></form>';
+  gate.innerHTML='<form><h1>MyWork</h1><p>'+(form?'Masuk untuk membuka workspace kamu.':escHtml(message))+'</p>'+(form==='login'?'<label>Username<input type="text" name="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required></label><button>Masuk</button>':form==='retry'?'<button>Coba lagi</button>':'')+'<output role="alert">'+(form?escHtml(message):'')+'</output></form>';
   var f=gate.querySelector('form'),b=f.querySelector('button'),out=f.querySelector('output');
   f.onsubmit=async function(e){
     e.preventDefault();b.disabled=true;if(form==='retry'){location.reload();return;}
     out.textContent='';
-    var r;try{r=await cloud.client.auth.signInWithPassword({email:f.elements.email.value.trim(),password:f.elements.password.value});}catch(x){r={error:x};}
-    if(r.error){b.disabled=false;out.textContent=/invalid login/i.test(r.error.message)?'Email atau password salah.':/fetch|network/i.test(r.error.message)?'Tidak bisa terhubung. Cek internetmu, lalu coba lagi.':'Belum bisa masuk: '+r.error.message;return;}
+    var r;try{r=await cloud.client.auth.signInWithPassword({email:cloudLoginName(f.elements.email.value),password:f.elements.password.value});}catch(x){r={error:x};}
+    if(r.error){b.disabled=false;out.textContent=/invalid login/i.test(r.error.message)?'Username atau password salah.':/fetch|network/i.test(r.error.message)?'Tidak bisa terhubung. Cek internetmu, lalu coba lagi.':'Belum bisa masuk: '+r.error.message;return;}
     cloudEnter(r.data.user);
   };
 }
@@ -5289,7 +5292,7 @@ function cloudLogout(){
     localStorage.setItem('hbv3_cloudOut','1');await cloud.client.auth.signOut({scope:'local'});location.reload();
   });
 }
-Object.assign(NOTES_ACTIONS,{'cloud-menu':function(id,el){notesPop(el,'<div class="notes-pop-title">'+escHtml(cloud.user.email||'')+'</div>'+notesOpt('cloud-now','','Sinkronkan sekarang','redo')+notesOpt('cloud-out','','Keluar','back'));},'cloud-now':function(){cloudSync();},'cloud-out':cloudLogout});
+Object.assign(NOTES_ACTIONS,{'cloud-menu':function(id,el){notesPop(el,'<div class="notes-pop-title">'+escHtml(String(cloud.user.email||'').replace(CLOUD_USER_DOMAIN,''))+'</div>'+notesOpt('cloud-now','','Sinkronkan sekarang','redo')+notesOpt('cloud-out','','Keluar','back'));},'cloud-now':function(){cloudSync();},'cloud-out':cloudLogout});
 async function cloudStart(){
   if(!cloudOn()){bootApp();return;}
   if(cloudKeyIsSecret()){cloudGate('Kunci yang dipasang adalah secret key. Ganti dengan publishable key, lalu hapus secret key itu di Supabase.');return;}
